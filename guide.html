@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>StampCal 인터랙티브 앱 기능 가이드</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --blue: #007aff;
+      --red: #e11d48;
+      --green: #10b981;
+      --phone-w: 402px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Hiragino Sans", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky Top Control Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 150;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    .topbar-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+      object-fit: cover;
+    }
+    .brand-title { font-size: 0.98rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 0.72rem; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .seg { display: inline-flex; background: #e2e8f0; padding: 2px; border-radius: 9px; }
+    .seg button {
+      border: 0; background: transparent; padding: 5px 10px; border-radius: 7px;
+      font-size: 0.78rem; font-weight: 700; color: var(--muted); cursor: pointer;
+    }
+    .seg button.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+    .toggle-btn {
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      padding: 5px 10px; border-radius: 8px; font-size: 0.76rem; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .toggle-btn.on { background: rgba(0, 122, 255, 0.1); border-color: rgba(0, 122, 255, 0.45); color: var(--blue); }
+
+    /* Fixed Global Action Toast (positioned cleanly below sticky header with high z-index) */
+    .global-toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 300;
+      max-width: min(92vw, 460px);
+      background: rgba(15, 23, 42, 0.94);
+      color: #fff;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 11px 16px;
+      border-radius: 12px;
+      border-left: 4px solid var(--green);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .global-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* User Flow Stepper */
+    .flow-bar {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .flow-inner {
+      max-width: 1160px; margin: 0 auto; padding: 8px 14px;
+      display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .flow-step {
+      border: 1px solid var(--border); background: #f8fafc; color: var(--muted);
+      border-radius: 999px; padding: 6px 12px; font-size: 0.78rem; font-weight: 700;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .flow-step:hover { border-color: var(--blue); color: var(--blue); }
+    .flow-step.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .flow-arrow { color: #cbd5e1; font-size: 0.8rem; font-weight: 700; }
+
+    /* Main Workspace */
+    .workspace {
+      max-width: 1160px; margin: 18px auto 48px; padding: 0 14px;
+      display: grid; grid-template-columns: minmax(320px, 418px) minmax(0, 1fr);
+      gap: 24px; align-items: start;
+    }
+
+    /* Phone Stage */
+    .phone-column {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      position: sticky; top: 118px;
+    }
+    .phone-meta {
+      width: 100%; max-width: var(--phone-w);
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.76rem; color: var(--muted);
+    }
+    .back-btn {
+      border: 1px solid var(--border); background: #fff; color: var(--blue);
+      padding: 4px 10px; border-radius: 7px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
+    }
+    .back-btn:disabled { opacity: 0.35; cursor: default; }
+
+    .phone-frame {
+      position: relative;
+      width: 100%;
+      max-width: var(--phone-w);
+      aspect-ratio: 402 / 874;
+      background: #fff;
+      border-radius: 34px;
+      overflow: hidden;
+      box-shadow: 0 0 0 8px #111827, 0 18px 42px rgba(15, 23, 42, 0.22);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .phone-frame.frameless {
+      border-radius: 0;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.12);
+    }
+    .screen-img { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+    /* Interactive Hotspots */
+    .hotspot {
+      position: absolute; cursor: pointer; border-radius: 10px;
+      transition: background 0.15s ease, box-shadow 0.15s ease; z-index: 10;
+    }
+    .show-hotspots .hotspot {
+      background: rgba(0, 122, 255, 0.08);
+      box-shadow: inset 0 0 0 1.5px rgba(0, 122, 255, 0.5);
+    }
+    .show-hotspots .hotspot.is-action {
+      background: rgba(16, 185, 129, 0.08);
+      box-shadow: inset 0 0 0 1.5px rgba(16, 185, 129, 0.5);
+    }
+    .hotspot:hover, .hotspot:active {
+      background: rgba(0, 122, 255, 0.2) !important;
+      box-shadow: inset 0 0 0 2px var(--blue) !important;
+    }
+
+    /* Callout Pins: pointer-events:none so pins NEVER block clicking small blue hotspots */
+    .pin {
+      position: absolute;
+      z-index: 20;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--red);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #fff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .pin.nav { background: var(--blue); }
+    .pin.active {
+      transform: translate(-50%, -50%) scale(1.2);
+      box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.28);
+    }
+    .hide-pins .pin { display: none; }
+
+    /* Right Specification Panel */
+    .spec-panel { display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .page-badge {
+      display: inline-block; background: rgba(0, 122, 255, 0.1); color: var(--blue);
+      font-size: 0.74rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-bottom: 6px;
+    }
+    .spec-title { margin: 0 0 6px; font-size: 1.32rem; font-weight: 800; letter-spacing: -0.02em; }
+    .spec-summary { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .flow-box {
+      margin-top: 12px; padding: 10px 12px; background: #f8fafc;
+      border: 1px solid var(--border); border-radius: 10px; font-size: 0.82rem;
+    }
+    .section-h { margin: 0 0 12px; font-size: 0.95rem; font-weight: 800; }
+    .item-list { display: flex; flex-direction: column; gap: 10px; }
+    .spec-item {
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: #fff;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .spec-item.highlighted { border-color: var(--blue); background: rgba(0, 122, 255, 0.04); }
+    .spec-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .spec-item-left { display: flex; align-items: center; gap: 8px; }
+    .num-dot {
+      width: 22px; height: 22px; border-radius: 999px; background: var(--red); color: #fff;
+      font-size: 0.74rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .num-dot.nav { background: var(--blue); }
+    .spec-item-name { font-weight: 800; font-size: 0.92rem; }
+    .jump-chip {
+      border: 0; background: rgba(0, 122, 255, 0.12); color: var(--blue);
+      font-size: 0.74rem; font-weight: 700; padding: 4px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    }
+    .jump-chip:hover { background: var(--blue); color: #fff; }
+    .spec-item-body { margin: 0; font-size: 0.84rem; color: #334155; }
+    .spec-item-body ul { margin: 6px 0 0; padding-left: 18px; }
+    .spec-item-body li { margin-bottom: 3px; }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .pill-tag { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #f1f5f9; color: #334155; }
+    .pill-tag.pro { background: #fef3c7; color: #b45309; }
+    .pill-tag.free { background: #dcfce7; color: #15803d; }
+
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: 1fr; margin-top: 8px; padding: 0 8px; gap: 16px; }
+      .phone-column { position: static; }
+      .phone-frame { max-width: 100%; border-radius: 18px; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.14); }
+      .phone-frame.frameless { width: 100vw; max-width: 100vw; margin-left: -8px; border-radius: 0; }
+      .global-toast { top: 108px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="global-toast" class="global-toast" role="status" aria-live="polite"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <img class="brand-icon" src="previews/00_app_icon.png" alt="StampCal 2027 App Icon" />
+        <div>
+          <div id="brand-title" class="brand-title">StampCal 인터랙티브 기능 가이드</div>
+          <div id="brand-sub" class="brand-sub">실제 앱 화면 1:1 규격(402×874pt @3x) · 화면 내 버튼 클릭 시 연결 페이지 이동</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="seg" role="group" aria-label="언어 전환">
+          <button id="lang-ko" class="active" onclick="setLang('ko')">한국어</button>
+          <button id="lang-ja" onclick="setLang('ja')">日本語</button>
+          <button id="lang-en" onclick="setLang('en')">English</button>
+        </div>
+        <button id="btn-pins" class="toggle-btn on" onclick="togglePins()">① 첨삭 핀 ON</button>
+        <button id="btn-hotspots" class="toggle-btn on" onclick="toggleHotspots()">부분 링크 표시 ON</button>
+        <button id="btn-frame" class="toggle-btn" onclick="toggleFrame()">폰 프레임 제거</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="flow-bar" aria-label="사용 플로우 단계">
+    <div class="flow-inner" id="flow-tabs"></div>
+  </nav>
+
+  <main class="workspace">
+    <section class="phone-column">
+      <div class="phone-meta">
+        <button id="btn-back" class="back-btn" onclick="goBack()" disabled>&larr; 이전 화면</button>
+        <span id="screen-indicator">01 / 07 · KO · 402×874pt</span>
+      </div>
+
+      <div id="phone-frame" class="phone-frame show-hotspots">
+        <img id="screen-img" class="screen-img" src="previews/ko/01_month_calendar.png" alt="StampCal Screen" />
+        <div id="overlay-layer"></div>
+      </div>
+
+      <div id="phone-hint" style="font-size:0.75rem; color:var(--muted); text-align:center; max-width:402px;">
+        파란 영역을 탭하면 연결 화면으로 이동하고, 초록 영역을 탭하면 상단 토스트로 동작 안내를 확인할 수 있습니다.
+      </div>
+    </section>
+
+    <section class="spec-panel" id="spec-panel"></section>
+  </main>
+
+  <script>
+    const PAGES = {
+      month: {
+        order: "01",
+        tabLabel: "01. 메인 달력",
+        file: "01_month_calendar.png",
+        aspectRatio: "402 / 874",
+        badge: "FLOW 1 · 앱 진입점 (홈 화면)",
+        title: "01. 메인 월간 달력 & 1탭 스탬프 팔레트",
+        summary: "로그인이나 온보딩 팝업 없이 앱을 켜면 즉시 열리는 메인 화면입니다. 42셀 월간 달력과 하단 1탭 스탬프 팔레트로 한 달 근무표·루틴을 10초 만에 연속 입력합니다.",
+        flowHint: "진입: 앱 실행 기본 화면 → 분기: 날짜 탭(02. 상세 시트) / 기념일(05) / 설정(07) / 스탬프 길게 누르기·+(04. 스탬프 편집)",
+        hotspots: [
+          {
+            id: 1, x: 2, y: 6.5, w: 46, h: 6, pinX: 4, pinY: 6.8, type: "action",
+            name: "월 이동 헤더 (< 2026년 5월 >)",
+            toast: "좌/우 화살표 또는 달력 좌우 스와이프로 이전/다음 달로 즉시 이동합니다.",
+            tags: ["무료", "좌우 스와이프 지원"],
+            details: [
+              "좌/우 화살표 탭 또는 달력 본문 좌우 스와이프로 월을 전환합니다.",
+              "아이폰 기본 캘린더 일정 함께 보기(읽기 전용)와 스탬프 색상·기념일·국가별 공휴일(한/일/미)을 한 화면에 깔끔하게 표시합니다."
+            ]
+          },
+          {
+            id: 2, x: 60.5, y: 7.5, w: 13.5, h: 4.5, pinX: 61, pinY: 7.5, type: "action",
+            name: "[오늘] 빠른 복귀 버튼",
+            toast: "어느 달을 보고 있든 즉시 오늘 날짜가 포함된 현재 월로 점프합니다.",
+            tags: ["무료"],
+            details: ["다른 달을 탐색하다가 1탭으로 오늘 날짜가 있는 이번 달로 복귀합니다."]
+          },
+          {
+            id: 3, x: 74.5, y: 7.5, w: 7.5, h: 4.5, pinX: 78, pinY: 12.6, type: "action",
+            name: "월간 근무표 공유 메뉴 (링크 / 이미지)",
+            toast: "1단계 메뉴에서 [링크로 공유](앱 설치 없이 웹 확인) 또는 [이미지로 공유](고해상도 카드)를 선택해 카톡·LINE으로 바로 전송합니다.",
+            tags: ["무료", "앱 설치 없이 공유", "이미지 카드", ".ics 지원"],
+            details: [
+              "<strong>링크로 공유:</strong> 현재 월 스탬프 일정만 링크 안에 담아 공유합니다. 서버에 저장되지 않으며, 받는 사람은 앱 설치 없이 웹에서 달력 확인 및 `.ics` 캘린더 추가가 가능합니다.",
+              "<strong>이미지로 공유:</strong> 현재 월 달력을 깔끔한 고해상도 순백 카드로 렌더링해 사진 저장 또는 카톡·LINE으로 전송합니다."
+            ]
+          },
+          {
+            id: 4, x: 82.5, y: 7.5, w: 7.5, h: 4.5, pinX: 86, pinY: 7.2, type: "nav", target: "anniversary",
+            name: "기념일·생일 아이콘",
+            tags: ["무료", "화면 이동 → 05"],
+            details: [
+              "탭하면 `05. 독립 생일·기념일 리스트` 시트가 열립니다.",
+              "연락처 권한 없이 앱 내부에서 안전하게 생일·기념일을 관리합니다."
+            ]
+          },
+          {
+            id: 5, x: 90.5, y: 7.5, w: 7.5, h: 4.5, pinX: 96, pinY: 7.2, type: "nav", target: "settings",
+            name: "설정 아이콘",
+            tags: ["무료", "화면 이동 → 07"],
+            details: ["탭하면 `07. 설정 및 백업` 시트가 열립니다."]
+          },
+          {
+            id: 6, x: 2, y: 16, w: 96, h: 63, pinX: 6, pinY: 18, type: "nav", target: "detail",
+            name: "42셀 월간 달력 그리드 (날짜 탭)",
+            tags: ["무료", "일반 모드 → 02 상세", "스탬프 모드 → 1탭 등록/해제"],
+            details: [
+              "<strong>일반 모드(스탬프 미선택):</strong> 날짜 탭 시 `02. 날짜 상세 시트`가 열립니다.",
+              "<strong>1탭 연속 스탬프 모드:</strong> 날짜를 탭할 때마다 즉시 일정이 등록(햅틱 + 3초 실행취소 + 위젯 즉시 갱신)되며, 같은 날 동일 스탬프를 다시 탭하면 중복 생성 대신 깔끔하게 해제됩니다.",
+              "<strong>3개국어 공휴일 & 가독성:</strong> 한국·일본·미국 주요 공휴일 오프라인 표시, 일본 육요 ON 시 상단 1줄(`날짜 + 육요`) 병합 및 공휴일 아래줄 분리로 잘림을 방지했습니다."
+            ]
+          },
+          {
+            id: 7, x: 3, y: 84.5, w: 43, h: 4.5, pinX: 5, pinY: 84.5, type: "action",
+            name: "[스탬프 / 최근] 팔레트 탭",
+            toast: "스탬프 팔레트와 최근 입력 이력(최대 15건)을 1탭으로 전환합니다.",
+            tags: ["무료"],
+            details: [
+              "<strong>스탬프 탭:</strong> 기본 5개 스탬프(무료) + Pro 무제한 스탬프를 표시합니다.",
+              "<strong>최근 탭:</strong> 최근 입력 이력 최대 15건을 자동 기록해 빠르게 재입력합니다."
+            ]
+          },
+          {
+            id: 8, x: 64, y: 84.5, w: 33, h: 4.5, pinX: 95, pinY: 84.5, type: "action",
+            name: "스탬프 입력 모드 배지 (× 해제)",
+            toast: "스탬프 연속 입력 모드를 해제하고 일반 달력 조회 모드로 돌아갑니다.",
+            tags: ["무료"],
+            details: ["활성 중 탭하면 연속 입력 모드를 종료합니다. 비활성 시 같은 자리에 `[+ 새 스탬프]`가 표시됩니다."]
+          },
+          {
+            id: 9, x: 3, y: 89.8, w: 15, h: 6.2, pinX: 4, pinY: 96.5, type: "action",
+            name: "직군별 스탬프 프리셋 6종 드롭다운",
+            toast: "일반 교대·간호사 2교대·간호사 3교대·육아/가족·운동/건강·프리랜서 6종(각 5개 무료) 중 1탭 전환! 과거 일정은 100% 보존됩니다.",
+            tags: ["무료 6종 프리셋", "자동 기억", "확인 얼럿"],
+            details: [
+              "<strong>무료 6종 직군 프리셋(각 5개 스탬프):</strong> ① 일반 교대·알바(기본) ② 간호사 2교대 ③ 간호사 3교대 ④ 육아·가족 ⑤ 운동·건강 ⑥ 프리랜서·재택.",
+              "확인 얼럿 후 기본 5개 스탬프만 교체되며, 달력에 이미 등록된 일정은 100% 보존됩니다."
+            ]
+          },
+          {
+            id: 10, x: 19, y: 89.8, w: 78, h: 6.2, pinX: 95, pinY: 96.5, type: "nav", target: "editor",
+            name: "하단 1탭 스탬프 필 (탭: 선택 / 길게 누르기: 즉시 편집)",
+            tags: ["무료: 기본 5개", "Pro: 6개 이상 무제한", "길게 누르기 → 04"],
+            details: [
+              "<strong>짧게 탭:</strong> 연속 입력 모드 활성화(굵은 외곽선 강조).",
+              "<strong>길게 누르기 / `+` 버튼:</strong> 즉시 `04. 스탬프 편집` 열기. 무료 기본 5개를 초과해 6번째 스탬프를 추가할 때 Pro 업그레이드를 안내합니다."
+            ]
+          }
+        ]
+      },
+
+      detail: {
+        order: "02",
+        tabLabel: "02. 날짜 상세",
+        file: "02_day_detail.png",
+        aspectRatio: "402 / 874",
+        badge: "FLOW 2 · 날짜 조회 & 일정 관리",
+        title: "02. 날짜 상세 시트 (Day Detail)",
+        summary: "선택한 날짜의 공휴일·육요·기념일 태그와 타임라인 일정 목록을 확인하고, 여러 날짜 한 번에 복사·이동·삭제 및 최근 이력 1탭 추가를 수행합니다.",
+        flowHint: "진입: 01. 달력 날짜 탭 → 분기: `⋯`(03. 여러 날짜 복사/이동) / `+ 새 일정 추가`(04. 편집 후 해당 날짜 즉시 등록) / `닫기`(01)",
+        hotspots: [
+          {
+            id: 1, x: 84, y: 6, w: 14, h: 5, pinX: 96, pinY: 6.5, type: "nav", target: "month",
+            name: "[닫기] 버튼",
+            tags: ["화면 이동 → 01"],
+            details: ["상세 시트를 닫고 `01. 메인 월간 달력`으로 복귀합니다."]
+          },
+          {
+            id: 2, x: 4, y: 11, w: 74, h: 6.5, pinX: 6, pinY: 11, type: "action",
+            name: "날짜 헤더 & 공휴일·육요·기념일 태그",
+            toast: "선택 날짜와 국가별 공휴일(어린이날·こどもの日·Memorial Day 등)·육요·기념일 태그를 1줄로 표시합니다.",
+            tags: ["무료", "한/일/미 공휴일 지원"],
+            details: ["21pt Bold 날짜 헤더 아래로 해당 날짜의 공휴일·육요·기념일 태그가 1줄로 정리됩니다."]
+          },
+          {
+            id: 3, x: 84, y: 18, w: 13, h: 12, pinX: 96, pinY: 19, type: "nav", target: "multicopy",
+            name: "일정 우측 [⋯] 메뉴 (여러 날짜 복사 · 단일 이동 · 삭제)",
+            tags: ["Pro: 여러 날짜 복사/이동", "무료: 삭제", "화면 이동 → 03"],
+            details: [
+              "<strong>여러 날에 복사 (Pro):</strong> `03. 여러 날짜 복사` 모드로 진입합니다.",
+              "<strong>다른 날로 이동 (Pro):</strong> 별도 화면 분리 없이 단일 날짜(1일) 선택으로 안전하게 이동합니다.",
+              "<strong>삭제 (무료):</strong> 해당 일정을 즉시 삭제하고 달력·위젯을 갱신합니다."
+            ]
+          },
+          {
+            id: 4, x: 4, y: 31, w: 42, h: 5.5, pinX: 6, pinY: 31, type: "nav", target: "editor",
+            name: "[+ 새 일정 추가] 버튼",
+            tags: ["저장 시 해당 날짜 즉시 등록", "화면 이동 → 04"],
+            details: ["새 스탬프/일정을 작성하고 저장하면 방금 보고 있던 해당 날짜에 즉시 일정으로 등록됩니다."]
+          },
+          {
+            id: 5, x: 4, y: 83, w: 92, h: 13, pinX: 6, pinY: 83, type: "action",
+            name: "하단 [최근 입력에서 1탭 추가] 칩 (최대 15건)",
+            toast: "최근 이력 칩을 1번 탭하면 별도 입력 없이 해당 날짜에 즉시 일정이 추가됩니다.",
+            tags: ["무료", "1탭 즉시 등록"],
+            details: ["최근 사용한 일정 최대 15건을 텍스트 칩으로 제공해 1탭으로 즉시 재입력합니다."]
+          }
+        ]
+      },
+
+      multicopy: {
+        order: "03",
+        tabLabel: "03. 여러 날 복사",
+        file: "03_multi_copy.png",
+        aspectRatio: "402 / 874",
+        badge: "FLOW 3 · Pro 핵심 차별화 기능",
+        title: "03. 여러 날짜 한 번에 복사·이동",
+        summary: "상단 블루 배너에 복사할 원본 일정명과 선택 일수를 명확히 표시하며, 월 이동 화살표로 월말→다음 달 초 복사까지 한 번에 완료합니다.",
+        flowHint: "진입: 02. 날짜 상세 `⋯` → 월 이동·다중 선택 후 [완료]/[취소] 시 01. 메인 달력 복귀",
+        hotspots: [
+          {
+            id: 1, x: 2, y: 7, w: 22, h: 6, pinX: 4, pinY: 7, type: "nav", target: "month",
+            name: "상단 배너 [취소] 버튼",
+            tags: ["화면 이동 → 01"],
+            details: ["선택을 취소하고 `01. 메인 달력`으로 복귀합니다."]
+          },
+          {
+            id: 2, x: 76, y: 7, w: 22, h: 6, pinX: 96, pinY: 7, type: "nav", target: "month",
+            name: "상단 배너 [완료] 버튼 (원본명 + 선택 일수 표시)",
+            tags: ["Pro 기능", "알림 중복 원천 차단", "화면 이동 → 01"],
+            details: [
+              "중앙 배너에 복사 원본 일정명(예: `오전 복사 (4일)`)이 표시됩니다.",
+              "완료 탭 시 선택한 모든 날짜에 일정을 일괄 생성하며 알림 중복을 구조적으로 차단합니다. ('이동' 모드 진입 시에는 단일 1일만 선택 가능)"
+            ]
+          },
+          {
+            id: 3, x: 2, y: 13.5, w: 96, h: 5, pinX: 8, pinY: 16, type: "action",
+            name: "복사 중 월 이동 화살표 (< 2026년 5월 >)",
+            toast: "여러 날짜 복사 중에도 이전/다음 달로 이동해 월말~다음 달 초 날짜를 한꺼번에 선택할 수 있습니다.",
+            tags: ["월 경계 연속 복사 지원"],
+            details: ["월말에서 다음 달 초로 넘어가는 교대 근무도 한 번의 여러 날짜 복사로 처리합니다."]
+          },
+          {
+            id: 4, x: 14, y: 41, w: 44, h: 23, pinX: 16, pinY: 42, type: "action",
+            name: "다중 날짜 선택 셀 (솔리드 블루 + ✓ + 기존 일정 점 표시)",
+            toast: "선택된 날짜에 기존 일정이 있으면 하단에 흰 점으로 표시해 일정을 가리지 않습니다.",
+            tags: ["기존 일정 존재 표시"],
+            details: [
+              "날짜를 탭할 때마다 이중 테두리 솔리드 블루 + 체크마크로 토글됩니다.",
+              "해당 날짜에 이미 일정이 있는 경우 하단 흰색 점 인디케이터로 기존 일정 존재 여부를 알려줍니다."
+            ]
+          }
+        ]
+      },
+
+      editor: {
+        order: "04",
+        tabLabel: "04. 스탬프 편집",
+        file: "04_stamp_editor.png",
+        aspectRatio: "402 / 874",
+        badge: "FLOW 4 · 커스텀 스탬프 생성 및 수정",
+        title: "04. 스탬프 생성·편집 (Stamp Editor)",
+        summary: "이름, 선택형 아이콘(기본 없음), 8×3 24색 팔레트, 최대 24시간 근무 시간 및 알림 프리셋을 군더더기 없이 설정합니다.",
+        flowHint: "진입: 01. 스탬프 길게 누르기/`+` 또는 02. `+ 새 일정 추가` → Pro 컬러(06. 페이월) / 저장·취소(01)",
+        hotspots: [
+          {
+            id: 1, x: 2, y: 6, w: 18, h: 5, pinX: 4, pinY: 6.5, type: "nav", target: "month",
+            name: "[취소] 버튼",
+            tags: ["화면 이동 → 01"],
+            details: ["변경 사항을 저장하지 않고 닫습니다."]
+          },
+          {
+            id: 2, x: 82, y: 6, w: 16, h: 5, pinX: 96, pinY: 6.5, type: "nav", target: "month",
+            name: "[저장] 버튼",
+            tags: ["화면 이동 → 01"],
+            details: ["스탬프를 저장해 하단 팔레트에 즉시 반영합니다."]
+          },
+          {
+            id: 3, x: 4, y: 15, w: 92, h: 16, pinX: 6, pinY: 16, type: "action",
+            name: "스탬프 이름 & [아이콘 (선택)] 1줄 행",
+            toast: "기본값은 '없음'으로 깔끔하게 유지되며, 행을 탭할 때만 아이콘 선택 피커가 펼쳐집니다.",
+            tags: ["무료", "시각 노이즈 최소화"],
+            details: ["필요할 때만 1줄 행을 탭해 선택형 아이콘을 지정할 수 있습니다."]
+          },
+          {
+            id: 4, x: 6, y: 38, w: 88, h: 7, pinX: 7, pinY: 39, type: "action",
+            name: "무료 컬러 팔레트 (1행 · 8색)",
+            toast: "무료 기본 8색을 제한 없이 선택할 수 있습니다.",
+            tags: ["무료 8색"],
+            details: ["1행 8개 기본 색상을 무료로 자유롭게 사용합니다."]
+          },
+          {
+            id: 5, x: 6, y: 46, w: 88, h: 15, pinX: 7, pinY: 47, type: "nav", target: "paywall",
+            name: "Pro 컬러 (16색) 섹션 (우측 단일 자물쇠)",
+            tags: ["Pro 추가 16색", "미해제 시 → 06 페이월"],
+            details: ["개별 자물쇠 노이즈 없이 섹션 우측 단일 자물쇠로 깔끔하게 구분하며, 미해제 시 탭하면 Pro 안내로 이동합니다."]
+          },
+          {
+            id: 6, x: 4, y: 66, w: 92, h: 30, pinX: 6, pinY: 67, type: "action",
+            name: "시간 및 알림 프리셋 (최대 24시간 지원)",
+            toast: "30분부터 최대 24시간(16시간 간호 2교대 야근·미국 24시간 교대 포함)까지 설정 가능합니다.",
+            tags: ["무료", "최대 24시간", "3개국어 단위 통일"],
+            details: [
+              "소요 시간을 <strong>최대 24시간</strong>(16시간, 18시간, 20시간, 24시간 포함)까지 지원해 일본·미국 장시간 교대 근무를 완벽히 대응합니다."
+            ]
+          }
+        ]
+      },
+
+      anniversary: {
+        order: "05",
+        tabLabel: "05. 생일·기념일",
+        file: "05_anniversary_list.png",
+        aspectRatio: "402 / 874",
+        badge: "FLOW 5 · 독립 생일·기념일 관리",
+        title: "05. 독립 생일·기념일 리스트",
+        summary: "연락처 접근 권한 없이 앱 내부에서만 생일·기념일을 안전하게 관리하며, D-Day·나이(`세`/`歳`)·주년(`주년`/`周年`)을 자동 계산합니다.",
+        flowHint: "진입: 01. 달력 상단 기념일 아이콘 → 행 탭(1단계 편집) / `+`(추가) / `닫기`(01)",
+        hotspots: [
+          {
+            id: 1, x: 2, y: 6, w: 18, h: 5, pinX: 4, pinY: 6.5, type: "nav", target: "month",
+            name: "[닫기] 버튼",
+            tags: ["화면 이동 → 01"],
+            details: ["변경 사항을 달력·위젯에 즉시 반영하고 메인 달력으로 복귀합니다."]
+          },
+          {
+            id: 2, x: 86, y: 6, w: 11, h: 5, pinX: 96, pinY: 6.5, type: "action",
+            name: "우상단 파란 원형 [+] 버튼",
+            toast: "새 생일·기념일 추가 시트를 엽니다.",
+            tags: ["무료"],
+            details: ["이름, 월/일, 연도 포함 여부, 컬러를 입력해 새 항목을 추가합니다."]
+          },
+          {
+            id: 3, x: 4, y: 14, w: 92, h: 30, pinX: 6, pinY: 15, type: "action",
+            name: "기념일 행 (탭: 즉시 편집) · D-Day · [달력에 매년 표시] 토글",
+            toast: "항목 이름을 탭하면 1단계 편집 시트가 열리며, 우측 토글로 달력 매년 표시 여부를 제어합니다.",
+            tags: ["무료", "1단계 편집", "≤7일 레드 강조"],
+            details: [
+              "섹션 상단에 `달력에 매년 표시` 부제를 명시해 우측 토글 역할을 직관화했습니다.",
+              "생일은 `세`/`歳`/`Age`, 일반 기념일은 `주년`/`周年`/`yrs`로 자동 분기되며 7일 이내 임박 항목은 레드 캡슐로 강조됩니다.",
+              "각 행을 탭하면 즉시 편집 시트가 열리고, 좌측 스와이프로 삭제합니다."
+            ]
+          },
+          {
+            id: 4, x: 4, y: 86, w: 92, h: 9.5, pinX: 6, pinY: 87, type: "action",
+            name: "하단 프라이버시 독립 관리 안내 카드",
+            toast: "iOS 연락처 권한을 요청하지 않고 기기 내부에만 안전하게 저장됩니다.",
+            tags: ["프라이버시 보호"],
+            details: ["연락처 접근 권한 없이 앱 내부에서만 독립 관리됨을 안내합니다."]
+          }
+        ]
+      },
+
+      paywall: {
+        order: "06",
+        tabLabel: "06. Pro 페이월",
+        file: "06_paywall.png",
+        aspectRatio: "402 / 874",
+        badge: "FLOW 6 · 정직한 단건 평생 소장 결제",
+        title: "06. Pro 평생 이용 안내 (Paywall)",
+        summary: "구독·광고·강제 팝업 없이 Pro 전용 기능을 탭했을 때만 열리는 1회 단건 평생 소장 안내 화면입니다.",
+        flowHint: "진입: Pro 전용 기능 탭 → `닫기` 시 직전 화면 복귀",
+        hotspots: [
+          {
+            id: 1, x: 84, y: 6, w: 14, h: 5, pinX: 96, pinY: 6.5, type: "back",
+            name: "[닫기] 버튼",
+            tags: ["이전 화면 복귀"],
+            details: ["결제 없이 언제든 닫고 직전 화면으로 복귀합니다."]
+          },
+          {
+            id: 2, x: 5, y: 31, w: 90, h: 38, pinX: 7, pinY: 32, type: "action",
+            name: "Pro 평생 소장 4대 핵심 혜택",
+            toast: "① 6개 이상 무제한 스탬프 ② 여러 날짜 한 번에 복사·이동 ③ 24색 풀 팔레트(추가 16색) ④ 백업·복원을 한 번 결제로 평생 이용합니다.",
+            tags: ["구독 없음", "광고 없음", "가족 공유 지원"],
+            details: [
+              "<strong>무료 범위:</strong> 기본 5개 스탬프, 직군 프리셋 6종, 8색, 최근 이력 15건, 생일·기념일, 위젯, 캘린더 필터.",
+              "<strong>Pro 범위:</strong> 6개 이상 무제한 스탬프, 여러 날짜 한 번에 복사·이동, 24색(추가 16색), 데이터 백업·복원."
+            ]
+          },
+          {
+            id: 3, x: 5, y: 71, w: 90, h: 9, pinX: 7, pinY: 72, type: "action",
+            name: "한 번 결제 평생 이용 버튼",
+            toast: "App Store 인앱결제 시트를 호출하며, 결제 완료 즉시 모든 Pro 기능이 영구 해제됩니다.",
+            tags: ["Pro 단건 평생 소장"],
+            details: ["App Store 가격을 동적으로 표시하며 1회 결제로 영구 소유합니다."]
+          },
+          {
+            id: 4, x: 34, y: 81, w: 32, h: 5, pinX: 35, pinY: 82, type: "action",
+            name: "[구매 복원] 버튼",
+            toast: "동일 Apple 계정으로 기존 구매한 Pro 권한을 추가 결제 없이 복원합니다.",
+            tags: ["기기 변경 복원 지원"],
+            details: ["기기 변경이나 재설치 시 동일 Apple 계정으로 무료 복원합니다."]
+          }
+        ]
+      },
+
+      settings: {
+        order: "07",
+        tabLabel: "07. 설정·백업",
+        file: "07_settings.png",
+        aspectRatio: "402 / 1080",
+        badge: "FLOW 7 · 환경 설정 · 캘린더 연동 · 백업 · 정책",
+        title: "07. 설정 및 백업 (Settings)",
+        summary: "Pro 관리, 인라인 시작 요일 전환, 직군별 프리셋 6종, iCloud/구글 캘린더 연동, JSON 백업·복원, 개인정보처리방침·고객지원 링크를 한 화면에 정리했습니다.",
+        flowHint: "진입: 01. 달력 상단 설정 아이콘 → Pro/백업(06. 페이월) / 정책·지원 링크 / `닫기`(01)",
+        hotspots: [
+          {
+            id: 1, x: 84, y: 4.5, w: 14, h: 4, pinX: 96, pinY: 5, type: "nav", target: "month",
+            name: "[닫기] 버튼",
+            tags: ["화면 이동 → 01"],
+            details: ["변경 사항을 즉시 반영하고 메인 달력으로 복귀합니다."]
+          },
+          {
+            id: 2, x: 4, y: 12.5, w: 92, h: 6, pinX: 6, pinY: 13.5, type: "nav", target: "paywall",
+            name: "[Pro 평생 소장 해제] 행",
+            tags: ["화면 이동 → 06 페이월"],
+            details: ["탭하면 `06. Pro 페이월`이 열립니다. 해제 완료 시 적용 배지로 바뀝니다."]
+          },
+          {
+            id: 3, x: 4, y: 19, w: 92, h: 5.5, pinX: 6, pinY: 20, type: "action",
+            name: "[구매 복원] 행",
+            toast: "설정 화면에서 바로 이전 구매 내역을 복원하고 결과를 알림으로 안내합니다.",
+            tags: ["즉시 복원"],
+            details: ["페이월을 열지 않고도 설정에서 직접 구매 복원을 실행할 수 있습니다."]
+          },
+          {
+            id: 4, x: 4, y: 29, w: 92, h: 24, pinX: 6, pinY: 30, type: "action",
+            name: "표시 설정 (인라인 시작 요일 · 스탬프 프리셋 6종 · 공휴일 · 육요)",
+            toast: "시작 요일(일|월) 1탭 전환, 6종 직군 프리셋 교체, 공휴일·육요 ON/OFF를 1단계로 제어합니다.",
+            tags: ["무료", "1탭 인라인 세그먼트", "프리셋 6종"],
+            details: [
+              "<strong>시작 요일:</strong> 행 내 `일 | 월` / `日 | 月` / `Sun | Mon` 세그먼트로 1탭 즉시 전환.",
+              "<strong>스탬프 프리셋:</strong> 6종 직군 프리셋(간호사 2교대 포함)을 확인 얼럿 후 교체."
+            ]
+          },
+          {
+            id: 5, x: 4, y: 57, w: 92, h: 13, pinX: 6, pinY: 58, type: "action",
+            name: "표시할 캘린더 & 1탭 권한 연결 버튼",
+            toast: "미허용 시 [캘린더 연결], 거부 시 [iOS 설정 열기] 버튼을 제공하며 권한 허용 시 iCloud·구글 캘린더 목록을 표시합니다.",
+            tags: ["무료", "지연 권한 요청"],
+            details: [
+              "앱 첫 실행 시 권한 팝업을 강요하지 않으며, 사용자가 원할 때 `[캘린더 연결]` 버튼으로 연동할 수 있습니다."
+            ]
+          },
+          {
+            id: 6, x: 4, y: 74, w: 92, h: 11, pinX: 6, pinY: 75, type: "nav", target: "paywall",
+            name: "백업 및 복원 (JSON 내보내기 / 불러오기)",
+            tags: ["Pro 기능", "스탬프·기념일·일정 색상 메타 포함"],
+            details: [
+              "커스텀 스탬프, 기념일, 일정 색상 스타일까지 JSON 파일로 안전하게 백업·복원합니다."
+            ]
+          },
+          {
+            id: 7, x: 4, y: 88, w: 92, h: 11, pinX: 6, pinY: 89, type: "action",
+            name: "정보 및 지원 (개인정보처리방침 · 고객지원 라이브 링크)",
+            toast: "개인정보처리방침 및 고객지원 웹 페이지를 Safari에서 바로 엽니다.",
+            tags: ["무료", "라이브 웹 링크"],
+            details: [
+              "개인정보처리방침(`privacy.html`)과 고객지원(`support.html`) 페이지로 바로 연결됩니다."
+            ]
+          }
+        ]
+      }
+    };
+
+    const ORDER = ["month", "detail", "multicopy", "editor", "anniversary", "paywall", "settings"];
+
+    let currentPage = "month";
+    let currentLang = "ko";
+    let historyStack = [];
+    let showPins = true;
+    let showHotspots = true;
+    let frameless = false;
+    let toastTimer = null;
+
+    const UI_I18N = {
+      ko: {
+        brandTitle: "StampCal 인터랙티브 기능 가이드",
+        brandSub: "실제 앱 화면 1:1 규격(402×874pt @3x) · 화면 내 버튼 클릭 시 연결 페이지 이동",
+        pinsOn: "① 첨삭 핀 ON", pinsOff: "① 첨삭 핀 OFF",
+        hotspotsOn: "부분 링크 표시 ON", hotspotsOff: "부분 링크 표시 OFF",
+        frameOff: "폰 프레임 제거", frameOn: "폰 프레임 표시",
+        backBtn: "← 이전 화면",
+        phoneHint: "파란 영역을 탭하면 연결 화면으로 이동하고, 초록 영역을 탭하면 상단 토스트로 동작 안내를 확인할 수 있습니다.",
+        flowLabel: "화면 이동 플로우:",
+        specHeading: n => `메뉴별 상세 작동 명세 (화면 번호 핀 ①~${n} 매칭)`,
+        jumpNav: "연결 화면 이동 →", jumpBack: "← 이전 화면", jumpAction: "동작 확인",
+        tabs: {
+          month: "01. 메인 달력", detail: "02. 날짜 상세", multicopy: "03. 여러 날 복사",
+          editor: "04. 스탬프 편집", anniversary: "05. 생일·기념일", paywall: "06. Pro 평생 이용", settings: "07. 설정·백업"
+        }
+      },
+      ja: {
+        brandTitle: "StampCal インタラクティブ機能ガイド",
+        brandSub: "実機サイズ 1:1 (402×874pt @3x) ・画面内のボタンをタップして遷移を確認",
+        pinsOn: "① 番号ピン ON", pinsOff: "① 番号ピン OFF",
+        hotspotsOn: "リンク枠表示 ON", hotspotsOff: "リンク枠表示 OFF",
+        frameOff: "端末枠を隠す", frameOn: "端末枠を表示",
+        backBtn: "← 前の画面",
+        phoneHint: "青い枠をタップすると連携画面へ移動し、緑の枠をタップすると上部に動作ガイドが表示されます。",
+        flowLabel: "画面遷移フロー:",
+        specHeading: n => `メニュー別 詳細仕様（画面ピン ①〜${n} 対応）`,
+        jumpNav: "連携画面へ →", jumpBack: "← 前の画面", jumpAction: "動作を確認",
+        tabs: {
+          month: "01. メインカレンダー", detail: "02. 日付詳細", multicopy: "03. 複数日コピー",
+          editor: "04. スタンプ編集", anniversary: "05. 誕生日・記念日", paywall: "06. Pro 買い切り", settings: "07. 設定・バックアップ"
+        }
+      },
+      en: {
+        brandTitle: "StampCal Interactive Feature Guide",
+        brandSub: "True 1:1 iPhone Scale (402×874pt @3x) · Tap UI hotspots to preview screen flows",
+        pinsOn: "① Callout Pins ON", pinsOff: "① Callout Pins OFF",
+        hotspotsOn: "Hotspots ON", hotspotsOff: "Hotspots OFF",
+        frameOff: "Hide Phone Frame", frameOn: "Show Phone Frame",
+        backBtn: "← Back",
+        phoneHint: "Tap blue zones to jump to linked screens, or green zones to preview inline actions.",
+        flowLabel: "Screen Flow:",
+        specHeading: n => `Interactive Feature Spec (Matches Pins ①–${n})`,
+        jumpNav: "Open Screen →", jumpBack: "← Back", jumpAction: "Preview Action",
+        tabs: {
+          month: "01. Month Calendar", detail: "02. Day Detail", multicopy: "03. Batch Copy",
+          editor: "04. Stamp Editor", anniversary: "05. Birthdays", paywall: "06. Lifetime Pro", settings: "07. Settings"
+        }
+      }
+    };
+
+    function syncChromeLabels() {
+      const ui = UI_I18N[currentLang] || UI_I18N.ko;
+      document.documentElement.lang = currentLang;
+      document.getElementById("brand-title").textContent = ui.brandTitle;
+      document.getElementById("brand-sub").textContent = ui.brandSub;
+      document.getElementById("btn-pins").textContent = showPins ? ui.pinsOn : ui.pinsOff;
+      document.getElementById("btn-hotspots").textContent = showHotspots ? ui.hotspotsOn : ui.hotspotsOff;
+      document.getElementById("btn-frame").textContent = frameless ? ui.frameOn : ui.frameOff;
+      document.getElementById("btn-back").textContent = ui.backBtn;
+      document.getElementById("phone-hint").textContent = ui.phoneHint;
+    }
+
+    function initFlowTabs() {
+      const ui = UI_I18N[currentLang] || UI_I18N.ko;
+      const container = document.getElementById("flow-tabs");
+      container.innerHTML = "";
+      ORDER.forEach((key, idx) => {
+        const p = PAGES[key];
+        const btn = document.createElement("button");
+        btn.className = "flow-step" + (key === currentPage ? " active" : "");
+        btn.textContent = (ui.tabs && ui.tabs[key]) ? ui.tabs[key] : p.tabLabel;
+        btn.onclick = () => navigateTo(key);
+        container.appendChild(btn);
+        if (idx < ORDER.length - 1) {
+          const arrow = document.createElement("span");
+          arrow.className = "flow-arrow";
+          arrow.textContent = "→";
+          container.appendChild(arrow);
+        }
+      });
+    }
+
+    function navigateTo(pageKey, pushHistory = true) {
+      if (!PAGES[pageKey]) return;
+      if (pushHistory && pageKey !== currentPage) historyStack.push(currentPage);
+      currentPage = pageKey;
+      render();
+    }
+
+    function goBack() {
+      if (historyStack.length === 0) return;
+      currentPage = historyStack.pop();
+      render();
+    }
+
+    function setLang(lang) {
+      currentLang = lang;
+      ["ko", "ja", "en"].forEach(l => {
+        document.getElementById("lang-" + l).classList.toggle("active", l === lang);
+      });
+      render();
+    }
+
+    function togglePins() {
+      showPins = !showPins;
+      const btn = document.getElementById("btn-pins");
+      btn.classList.toggle("on", showPins);
+      syncChromeLabels();
+      document.getElementById("phone-frame").classList.toggle("hide-pins", !showPins);
+    }
+
+    function toggleHotspots() {
+      showHotspots = !showHotspots;
+      const btn = document.getElementById("btn-hotspots");
+      btn.classList.toggle("on", showHotspots);
+      syncChromeLabels();
+      document.getElementById("phone-frame").classList.toggle("show-hotspots", showHotspots);
+    }
+
+    function toggleFrame() {
+      frameless = !frameless;
+      const btn = document.getElementById("btn-frame");
+      btn.classList.toggle("on", frameless);
+      syncChromeLabels();
+      document.getElementById("phone-frame").classList.toggle("frameless", frameless);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("global-toast");
+      el.textContent = msg;
+      el.classList.add("visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("visible"), 3400);
+    }
+
+    function highlightItem(id) {
+      document.querySelectorAll(".spec-item").forEach(el => {
+        el.classList.toggle("highlighted", el.dataset.id === String(id));
+      });
+      document.querySelectorAll(".pin").forEach(el => {
+        el.classList.toggle("active", el.dataset.id === String(id));
+      });
+      const targetEl = document.querySelector(`.spec-item[data-id="${id}"]`);
+      if (targetEl && window.innerWidth <= 860) {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    function render() {
+      const page = PAGES[currentPage];
+      const ui = UI_I18N[currentLang] || UI_I18N.ko;
+      syncChromeLabels();
+      initFlowTabs();
+
+      const frame = document.getElementById("phone-frame");
+      frame.style.aspectRatio = page.aspectRatio || "402 / 874";
+
+      document.getElementById("btn-back").disabled = historyStack.length === 0;
+      document.getElementById("screen-indicator").textContent =
+        `${page.order} / 07 · ${currentLang.toUpperCase()} · ${page.aspectRatio.replace(" / ", "×")}pt`;
+
+      const img = document.getElementById("screen-img");
+      img.src = `previews/${currentLang}/${page.file}`;
+      img.alt = page.title;
+
+      const overlay = document.getElementById("overlay-layer");
+      overlay.innerHTML = "";
+      page.hotspots.forEach(h => {
+        const hs = document.createElement("div");
+        hs.className = "hotspot" + (h.type === "action" ? " is-action" : "");
+        hs.style.left = h.x + "%";
+        hs.style.top = h.y + "%";
+        hs.style.width = h.w + "%";
+        hs.style.height = h.h + "%";
+        hs.title = h.name;
+        hs.onclick = () => handleHotspot(h);
+        overlay.appendChild(hs);
+
+        const pin = document.createElement("span");
+        pin.className = "pin" + (h.type === "nav" || h.type === "back" ? " nav" : "");
+        pin.dataset.id = String(h.id);
+        pin.style.left = h.pinX + "%";
+        pin.style.top = h.pinY + "%";
+        pin.textContent = h.id;
+        overlay.appendChild(pin);
+      });
+
+      const panel = document.getElementById("spec-panel");
+      const itemsHtml = page.hotspots.map(h => {
+        const isNav = h.type === "nav" || h.type === "back";
+        const jumpBtn = h.type === "nav"
+          ? `<button class="jump-chip" onclick="navigateTo('${h.target}')">${ui.jumpNav}</button>`
+          : h.type === "back"
+          ? `<button class="jump-chip" onclick="goBack()">${ui.jumpBack}</button>`
+          : `<button class="jump-chip" style="background:#dcfce7;color:#15803d;" onclick="highlightItem(${h.id});showToast('${(h.toast || '').replace(/'/g, "\\'")}')">${ui.jumpAction}</button>`;
+
+        const tagsHtml = (h.tags || []).map(t => {
+          const cls = t.includes("Pro") ? "pro" : t.includes("무료") ? "free" : "";
+          return `<span class="pill-tag ${cls}">${t}</span>`;
+        }).join("");
+
+        const bullets = h.details.map(d => `<li>${d}</li>`).join("");
+
+        return `
+          <div class="spec-item" data-id="${h.id}" onclick="highlightItem(${h.id})">
+            <div class="spec-item-head">
+              <div class="spec-item-left">
+                <span class="num-dot ${isNav ? 'nav' : ''}">${h.id}</span>
+                <span class="spec-item-name">${h.name}</span>
+              </div>
+              ${jumpBtn}
+            </div>
+            <div class="spec-item-body">
+              <ul>${bullets}</ul>
+              <div class="tag-row">${tagsHtml}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      panel.innerHTML = `
+        <div class="card">
+          <span class="page-badge">${page.badge}</span>
+          <h1 class="spec-title">${page.title}</h1>
+          <p class="spec-summary">${page.summary}</p>
+          <div class="flow-box"><strong>${ui.flowLabel}</strong> ${page.flowHint}</div>
+        </div>
+        <div class="card">
+          <div class="section-h">${ui.specHeading(page.hotspots.length)}</div>
+          <div class="item-list">${itemsHtml}</div>
+        </div>
+      `;
+    }
+
+    function handleHotspot(h) {
+      if (h.type === "nav" && h.target) {
+        navigateTo(h.target);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (h.type === "back") {
+        if (historyStack.length > 0) goBack();
+        else navigateTo("month", false);
+      } else {
+        highlightItem(h.id);
+        if (h.toast) showToast(h.toast);
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
