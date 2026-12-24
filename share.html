@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="description" content="StampCal 공유 근무표 — 앱 설치 없이 브라우저에서 바로 확인하고 캘린더에 추가하세요." />
+<meta property="og:title" content="StampCal — Shared Schedule" />
+<meta property="og:description" content="View this shared monthly schedule right in your browser — no app install required." />
+<meta name="theme-color" content="#FFFFFF" />
+<title>StampCal — Shared Schedule</title>
+<style>
+  :root {
+    --bg: #F5F6F8;
+    --surface: #FFFFFF;
+    --text: #111827;
+    --secondary: #6B7280;
+    --border: #E5E7EB;
+    --accent: #007AFF;
+    --sun: #EF4444;
+    --sat: #2563EB;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Hiragino Sans", "Noto Sans KR", "Noto Sans JP", "Segoe UI", Roboto, sans-serif;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 12px 32px;
+  }
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 12px rgba(17, 24, 39, 0.05);
+    overflow: hidden;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 16px 12px;
+    gap: 8px;
+  }
+  .month-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+  .lang-group {
+    display: inline-flex;
+    background: #F3F4F6;
+    border-radius: 10px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .lang-btn {
+    border: 0;
+    background: transparent;
+    color: var(--secondary);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .lang-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: #FAFAFB;
+  }
+  .weekday {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 7px 0;
+    color: var(--secondary);
+  }
+  .weekday.sun { color: var(--sun); }
+  .weekday.sat { color: var(--sat); }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .cell {
+    min-height: 72px;
+    padding: 4px 2px 5px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    cursor: pointer;
+    text-align: left;
+    border-top: 0;
+    border-left: 0;
+    font: inherit;
+    position: relative;
+    transition: background 0.12s ease;
+  }
+  .cell:nth-child(7n) { border-right: 0; }
+  .cell.empty {
+    background: #FAFAFB;
+    cursor: default;
+  }
+  .cell.selected {
+    background: #EFF6FF;
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+    z-index: 1;
+  }
+  .day-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 2px;
+    gap: 2px;
+    min-height: 16px;
+  }
+  .day-num {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .day-num.sun { color: var(--sun); }
+  .day-num.sat { color: var(--sat); }
+  .rokuyo {
+    font-size: 8.5px;
+    font-weight: 600;
+    color: var(--secondary);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .badges {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .badge {
+    display: block;
+    width: 100%;
+    padding: 2px 3px;
+    border-radius: 4px;
+    color: #FFFFFF;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
+  .more-count {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--secondary);
+    text-align: center;
+  }
+  .detail-card {
+    margin-top: 12px;
+    padding: 14px 16px;
+  }
+  .detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .detail-date {
+    font-size: 15px;
+    font-weight: 800;
+    margin: 0;
+  }
+  .detail-hint {
+    font-size: 12px;
+    color: var(--secondary);
+    white-space: nowrap;
+  }
+  .event-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .event-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    background: #F9FAFB;
+    border: 1px solid #EEF0F3;
+    border-radius: 10px;
+  }
+  .event-dot {
+    width: 10px;
+    height: 28px;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+  .event-info {
+    min-width: 0;
+    flex: 1;
+  }
+  .event-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    word-break: break-word;
+  }
+  .event-time {
+    font-size: 12px;
+    color: var(--secondary);
+    margin-top: 1px;
+  }
+  .empty-day {
+    font-size: 13px;
+    color: var(--secondary);
+    padding: 8px 0 4px;
+  }
+  .actions {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .btn-primary {
+    width: 100%;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 14px 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 2px 8px rgba(0, 122, 255, 0.24);
+  }
+  .btn-primary:active { opacity: 0.88; }
+  .brand-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    color: var(--secondary);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .brand-link strong {
+    color: var(--text);
+    font-weight: 800;
+  }
+  .privacy-note {
+    margin-top: 10px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--secondary);
+    line-height: 1.5;
+  }
+  .fallback-card {
+    padding: 28px 20px;
+    text-align: center;
+  }
+  .fallback-title {
+    font-size: 18px;
+    font-weight: 800;
+    margin: 0 0 8px;
+  }
+  .fallback-desc {
+    font-size: 14px;
+    color: var(--secondary);
+    margin: 0 0 18px;
+    line-height: 1.6;
+  }
+  .fallback-btn {
+    display: inline-block;
+    text-decoration: none;
+    background: var(--accent);
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 12px 20px;
+    border-radius: 10px;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <section id="app-view" class="hidden">
+      <div class="card">
+        <header class="header">
+          <h1 id="month-title" class="month-title"></h1>
+          <div class="lang-group" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" data-lang="ko">한국어</button>
+            <button type="button" class="lang-btn" data-lang="ja">日本語</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+        </header>
+        <div id="weekdays" class="weekdays"></div>
+        <div id="calendar-grid" class="grid"></div>
+      </div>
+
+      <div class="card detail-card">
+        <div class="detail-header">
+          <h2 id="detail-date" class="detail-date"></h2>
+          <span id="detail-hint" class="detail-hint"></span>
+        </div>
+        <div id="detail-body"></div>
+      </div>
+
+      <div class="actions">
+        <button id="ics-btn" type="button" class="btn-primary"></button>
+        <a id="brand-badge" class="brand-link" href="https://2nanju-moduai.github.io/stampcal-site/" rel="noopener"></a>
+      </div>
+
+      <p id="privacy-note" class="privacy-note"></p>
+    </section>
+
+    <section id="fallback-view" class="card fallback-card hidden">
+      <h1 id="fb-title" class="fallback-title"></h1>
+      <p id="fb-desc" class="fallback-desc"></p>
+      <a id="fb-btn" class="fallback-btn" href="https://2nanju-moduai.github.io/stampcal-site/" rel="noopener"></a>
+    </section>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+
+  var ROKUYO_NAMES = ["大安", "赤口", "先勝", "友引", "先負", "仏滅"];
+
+  // Exact Rokuyo calculator matching iOS Foundation Calendar(identifier: .chinese)
+  // via Intl Chinese calendar (Asia/Tokyo), with zero external dependencies.
+  var lunarFormatter = null;
+  try {
+    lunarFormatter = new Intl.DateTimeFormat("en-US-u-ca-chinese", {
+      month: "numeric",
+      day: "numeric",
+      timeZone: "Asia/Tokyo"
+    });
+  } catch (_) {
+    lunarFormatter = null;
+  }
+
+  // Fallback lunar month start anchors (2026) in case an older WebView lacks u-ca-chinese
+  var LUNAR_ANCHORS_2026 = [
+    [2026, 1, 19, 12], [2026, 2, 17, 1], [2026, 3, 19, 2], [2026, 4, 17, 3],
+    [2026, 5, 17, 4],  [2026, 6, 15, 5], [2026, 7, 14, 6], [2026, 8, 13, 7],
+    [2026, 9, 11, 8],  [2026, 10, 10, 9],[2026, 11, 9, 10],[2026, 12, 9, 11]
+  ];
+
+  function getRokuyo(y, m, d) {
+    if (lunarFormatter) {
+      try {
+        // Use noon JST (03:00 UTC) to avoid any timezone date-boundary shift
+        var dt = new Date(Date.UTC(y, m - 1, d, 3, 0, 0));
+        var parts = lunarFormatter.formatToParts(dt);
+        var lm = 0;
+        var ld = 0;
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].type === "month") lm = parseInt(parts[i].value, 10);
+          if (parts[i].type === "day") ld = parseInt(parts[i].value, 10);
+        }
+        if (lm >= 1 && lm <= 12 && ld >= 1 && ld <= 30) {
+          return ROKUYO_NAMES[(lm + ld) % 6];
+        }
+      } catch (_) {}
+    }
+    // Fallback calculation for 2026
+    var targetUtc = Date.UTC(y, m - 1, d);
+    var best = null;
+    for (var j = 0; j < LUNAR_ANCHORS_2026.length; j++) {
+      var a = LUNAR_ANCHORS_2026[j];
+      var aUtc = Date.UTC(a[0], a[1] - 1, a[2]);
+      if (aUtc <= targetUtc) best = { utc: aUtc, lm: a[3] };
+    }
+    if (best) {
+      var diffDays = Math.round((targetUtc - best.utc) / 86400000) + 1;
+      return ROKUYO_NAMES[(best.lm + diffDays) % 6];
+    }
+    return "";
+  }
+
+  var STRINGS = {
+    ko: {
+      pageTitle: "StampCal 공유 근무표",
+      monthFmt: function (y, m) { return y + "년 " + m + "월"; },
+      dayFmt: function (y, m, d, wd) { return m + "월 " + d + "일 (" + wd + ")"; },
+      weekdaysSun: ["일", "월", "화", "수", "목", "금", "토"],
+      allDay: "종일",
+      tapHint: "날짜를 탭해 상세 보기",
+      noEvents: "등록된 일정이 없습니다.",
+      icsBtn: "내 캘린더에 추가 (.ics)",
+      icsEmpty: "공유된 일정이 없어 내보낼 수 없습니다.",
+      brandBadge: "<strong>StampCal</strong>로 만든 근무표 →",
+      privacy: "앱 설치 없이 링크 안에서만 바로 열리며, 일정은 서버에 저장되지 않습니다.",
+      errNoHashTitle: "공유된 근무표 데이터가 없습니다",
+      errNoHashDesc: "StampCal 앱에서 '링크로 공유'를 눌러 생성된 전체 주소를 열어주세요.",
+      errCorruptTitle: "근무표 링크를 읽을 수 없습니다",
+      errCorruptDesc: "링크가 일부 잘렸거나 손상되었습니다. 보낸 분에게 링크를 다시 요청해 주세요.",
+      errBrowserTitle: "현재 브라우저에서는 링크를 열 수 없습니다",
+      errBrowserDesc: "우측 상단 메뉴에서 Safari 또는 Chrome 등 기본 브라우저로 열어주세요.",
+      goHome: "StampCal 소개 보기"
+    },
+    ja: {
+      pageTitle: "StampCal 共有シフト表",
+      monthFmt: function (y, m) { return y + "年" + m + "月"; },
+      dayFmt: function (y, m, d, wd, rk) {
+        return m + "月" + d + "日（" + wd + "）" + (rk ? "・" + rk : "");
+      },
+      weekdaysSun: ["日", "月", "火", "水", "木", "金", "土"],
+      allDay: "終日",
+      tapHint: "日付をタップして詳細",
+      noEvents: "予定はありません。",
+      icsBtn: "カレンダーに追加 (.ics)",
+      icsEmpty: "共有された予定がありません。",
+      brandBadge: "<strong>StampCal</strong>で作成したシフト表 →",
+      privacy: "アプリ不要でリンク内だけで安全に表示され、サーバーには保存されません。",
+      errNoHashTitle: "共有されたシフト表データがありません",
+      errNoHashDesc: "StampCalアプリの「リンクで共有」から作成された完全なURLを開いてください。",
+      errCorruptTitle: "シフト表のリンクを読み込めません",
+      errCorruptDesc: "URLが途中で切れているか破損しています。送信元にもう一度リンクを依頼してください。",
+      errBrowserTitle: "このブラウザでは表示できません",
+      errBrowserDesc: "メニューから Safari または Chrome などの標準ブラウザで開いてください。",
+      goHome: "StampCal 公式サイトへ"
+    },
+    en: {
+      pageTitle: "StampCal Shared Schedule",
+      monthFmt: function (y, m) {
+        var names = ["January", "February", "March", "April", "May", "June",
+          "July", "August", "September", "October", "November", "December"];
+        return names[m - 1] + " " + y;
+      },
+      dayFmt: function (y, m, d, wd) {
+        var names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        return wd + ", " + names[m - 1] + " " + d;
+      },
+      weekdaysSun: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+      allDay: "All day",
+      tapHint: "Tap a date for details",
+      noEvents: "No events scheduled.",
+      icsBtn: "Add to Calendar (.ics)",
+      icsEmpty: "No events to export.",
+      brandBadge: "Made with <strong>StampCal</strong> →",
+      privacy: "Opens right in your browser with no app install. No schedule data is stored on any server.",
+      errNoHashTitle: "No shared schedule found",
+      errNoHashDesc: "Please open a full share link created from the StampCal app.",
+      errCorruptTitle: "Unable to read this schedule link",
+      errCorruptDesc: "The link appears incomplete or damaged. Please ask the sender to share it again.",
+      errBrowserTitle: "Browser not supported",
+      errBrowserDesc: "Please open this link in Safari or Chrome from your app menu.",
+      goHome: "Learn about StampCal"
+    }
+  };
+
+  var LANG_STORAGE_KEY = "stampcal.site.lang";
+
+  function normalizeLang(raw) {
+    if (!raw) return null;
+    var low = String(raw).trim().toLowerCase();
+    if (low.indexOf("ja") === 0) return "ja";
+    if (low.indexOf("ko") === 0) return "ko";
+    if (low.indexOf("en") === 0) return "en";
+    return null;
+  }
+
+  function getQueryLang() {
+    try {
+      return normalizeLang(new URLSearchParams(window.location.search).get("lang"));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function detectDefaultLang() {
+    var q = getQueryLang();
+    if (q) return q;
+    try {
+      var saved = normalizeLang(window.localStorage.getItem(LANG_STORAGE_KEY));
+      if (saved) return saved;
+    } catch (e) {}
+    var list = (Array.isArray(navigator.languages) && navigator.languages.length > 0)
+      ? navigator.languages
+      : (navigator.language ? [navigator.language] : []);
+    for (var i = 0; i < list.length; i++) {
+      var m = normalizeLang(list[i]);
+      if (m) return m;
+    }
+    return "en";
+  }
+
+  function sanitizeHex(hex) {
+    if (typeof hex === "string" && /^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
+    return "#2563EB";
+  }
+
+  function base64UrlToBytes(token) {
+    var clean = token.replace(/-/g, "+").replace(/_/g, "/");
+    var pad = clean.length % 4;
+    if (pad) clean += "====".slice(pad);
+    var bin = atob(clean);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  async function decompressRawDeflate(bytes) {
+    if (typeof DecompressionStream === "undefined") {
+      var err = new Error("UNSUPPORTED_BROWSER");
+      err.code = "UNSUPPORTED_BROWSER";
+      throw err;
+    }
+    var ds = new DecompressionStream("deflate-raw");
+    var writer = ds.writable.getWriter();
+    writer.write(bytes);
+    writer.close();
+    var resp = new Response(ds.readable);
+    return await resp.text();
+  }
+
+  function showFallback(reason, lang) {
+    var s = STRINGS[lang] || STRINGS.en;
+    document.documentElement.lang = lang;
+    document.title = s.pageTitle;
+    document.getElementById("app-view").classList.add("hidden");
+    var fb = document.getElementById("fallback-view");
+    fb.classList.remove("hidden");
+    if (reason === "NO_HASH") {
+      document.getElementById("fb-title").textContent = s.errNoHashTitle;
+      document.getElementById("fb-desc").textContent = s.errNoHashDesc;
+    } else if (reason === "UNSUPPORTED_BROWSER") {
+      document.getElementById("fb-title").textContent = s.errBrowserTitle;
+      document.getElementById("fb-desc").textContent = s.errBrowserDesc;
+    } else {
+      document.getElementById("fb-title").textContent = s.errCorruptTitle;
+      document.getElementById("fb-desc").textContent = s.errCorruptDesc;
+    }
+    document.getElementById("fb-btn").textContent = s.goHome;
+  }
+
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+  function formatDateYMD(y, m, d) { return String(y) + pad2(m) + pad2(d); }
+  function addDays(y, m, d, delta) {
+    var dt = new Date(y, m - 1, d + delta);
+    return { y: dt.getFullYear(), m: dt.getMonth() + 1, d: dt.getDate() };
+  }
+  function escapeICS(str) {
+    return String(str || "")
+      .replace(/\\/g, "\\\\")
+      .replace(/;/g, "\\;")
+      .replace(/,/g, "\\,")
+      .replace(/\r?\n/g, "\\n");
+  }
+
+  function buildICS(payload) {
+    var lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//StampCal//Shared Schedule//EN",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH"
+    ];
+    var now = new Date();
+    var dtstamp =
+      now.getUTCFullYear() + pad2(now.getUTCMonth() + 1) + pad2(now.getUTCDate()) + "T" +
+      pad2(now.getUTCHours()) + pad2(now.getUTCMinutes()) + pad2(now.getUTCSeconds()) + "Z";
+
+    var days = Object.keys(payload.d || {}).map(Number).filter(function (n) {
+      return Number.isInteger(n) && n >= 1 && n <= 31;
+    }).sort(function (a, b) { return a - b; });
+
+    var count = 0;
+    days.forEach(function (day) {
+      var items = payload.d[String(day)] || [];
+      items.forEach(function (item, idx) {
+        if (!item || !item.n) return;
+        count += 1;
+        lines.push("BEGIN:VEVENT");
+        lines.push("UID:stampcal-" + payload.y + pad2(payload.m) + pad2(day) + "-" + idx + "@stampcal.app");
+        lines.push("DTSTAMP:" + dtstamp);
+        lines.push("SUMMARY:" + escapeICS(item.n));
+
+        var hasTimes = typeof item.s === "string" && /^\d{2}:\d{2}$/.test(item.s) &&
+                       typeof item.e === "string" && /^\d{2}:\d{2}$/.test(item.e);
+        if (hasTimes) {
+          var sParts = item.s.split(":").map(Number);
+          var eParts = item.e.split(":").map(Number);
+          var sMin = sParts[0] * 60 + sParts[1];
+          var eMin = eParts[0] * 60 + eParts[1];
+          var startDate = formatDateYMD(payload.y, payload.m, day);
+          var endObj = eMin <= sMin ? addDays(payload.y, payload.m, day, 1) : { y: payload.y, m: payload.m, d: day };
+          var endDate = formatDateYMD(endObj.y, endObj.m, endObj.d);
+          lines.push("DTSTART:" + startDate + "T" + pad2(sParts[0]) + pad2(sParts[1]) + "00");
+          lines.push("DTEND:" + endDate + "T" + pad2(eParts[0]) + pad2(eParts[1]) + "00");
+        } else {
+          var nextObj = addDays(payload.y, payload.m, day, 1);
+          lines.push("DTSTART;VALUE=DATE:" + formatDateYMD(payload.y, payload.m, day));
+          lines.push("DTEND;VALUE=DATE:" + formatDateYMD(nextObj.y, nextObj.m, nextObj.d));
+        }
+        lines.push("END:VEVENT");
+      });
+    });
+
+    lines.push("END:VCALENDAR");
+    return { text: lines.join("\r\n") + "\r\n", count: count };
+  }
+
+  function downloadICS(payload, lang) {
+    var result = buildICS(payload);
+    if (result.count === 0) {
+      alert((STRINGS[lang] || STRINGS.en).icsEmpty);
+      return;
+    }
+    var blob = new Blob([result.text], { type: "text/calendar;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "StampCal_" + payload.y + "-" + pad2(payload.m) + ".ics";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
+  var state = {
+    payload: null,
+    lang: "ko",
+    selectedDay: 1
+  };
+
+  function render() {
+    var p = state.payload;
+    var s = STRINGS[state.lang] || STRINGS.en;
+    var showRokuyo = state.lang === "ja";
+    document.documentElement.lang = state.lang;
+    document.title = s.monthFmt(p.y, p.m) + " — " + s.pageTitle;
+
+    document.getElementById("month-title").textContent = s.monthFmt(p.y, p.m);
+    document.getElementById("detail-hint").textContent = s.tapHint;
+    document.getElementById("ics-btn").textContent = s.icsBtn;
+    document.getElementById("brand-badge").innerHTML = s.brandBadge;
+    document.getElementById("privacy-note").textContent = s.privacy;
+
+    document.querySelectorAll(".lang-btn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-lang") === state.lang);
+    });
+
+    var startMonday = p.w === 1;
+    var wdContainer = document.getElementById("weekdays");
+    wdContainer.innerHTML = "";
+    for (var i = 0; i < 7; i++) {
+      var wdIdx = startMonday ? (i + 1) % 7 : i;
+      var el = document.createElement("div");
+      el.className = "weekday" + (wdIdx === 0 ? " sun" : wdIdx === 6 ? " sat" : "");
+      el.textContent = s.weekdaysSun[wdIdx];
+      wdContainer.appendChild(el);
+    }
+
+    var firstDayWd = new Date(p.y, p.m - 1, 1).getDay();
+    var leading = startMonday ? (firstDayWd + 6) % 7 : firstDayWd;
+    var daysInMonth = new Date(p.y, p.m, 0).getDate();
+    var totalCells = Math.ceil((leading + daysInMonth) / 7) * 7;
+
+    var grid = document.getElementById("calendar-grid");
+    grid.innerHTML = "";
+
+    for (var c = 0; c < totalCells; c++) {
+      var day = c - leading + 1;
+      if (day < 1 || day > daysInMonth) {
+        var empty = document.createElement("div");
+        empty.className = "cell empty";
+        grid.appendChild(empty);
+        continue;
+      }
+
+      var cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cell" + (day === state.selectedDay ? " selected" : "");
+
+      var wd = new Date(p.y, p.m - 1, day).getDay();
+      var head = document.createElement("div");
+      head.className = "day-head";
+
+      var num = document.createElement("span");
+      num.className = "day-num" + (wd === 0 ? " sun" : wd === 6 ? " sat" : "");
+      num.textContent = String(day);
+      head.appendChild(num);
+
+      if (showRokuyo) {
+        var rk = getRokuyo(p.y, p.m, day);
+        if (rk) {
+          var rkEl = document.createElement("span");
+          rkEl.className = "rokuyo";
+          rkEl.textContent = rk;
+          head.appendChild(rkEl);
+        }
+      }
+      cell.appendChild(head);
+
+      var items = (p.d && p.d[String(day)]) || [];
+      if (items.length > 0) {
+        var badges = document.createElement("div");
+        badges.className = "badges";
+        var maxShow = 3;
+        items.slice(0, maxShow).forEach(function (item) {
+          var b = document.createElement("span");
+          b.className = "badge";
+          b.style.backgroundColor = sanitizeHex(item.c);
+          b.textContent = item.n || "";
+          badges.appendChild(b);
+        });
+        if (items.length > maxShow) {
+          var more = document.createElement("span");
+          more.className = "more-count";
+          more.textContent = "+" + (items.length - maxShow);
+          badges.appendChild(more);
+        }
+        cell.appendChild(badges);
+      }
+
+      (function (capturedDay) {
+        cell.addEventListener("click", function () {
+          state.selectedDay = capturedDay;
+          render();
+        });
+      })(day);
+
+      grid.appendChild(cell);
+    }
+
+    renderDetail();
+  }
+
+  function renderDetail() {
+    var p = state.payload;
+    var s = STRINGS[state.lang] || STRINGS.en;
+    var day = state.selectedDay;
+    var wd = new Date(p.y, p.m - 1, day).getDay();
+    var rk = state.lang === "ja" ? getRokuyo(p.y, p.m, day) : "";
+    document.getElementById("detail-date").textContent = s.dayFmt(p.y, p.m, day, s.weekdaysSun[wd], rk);
+
+    var body = document.getElementById("detail-body");
+    body.innerHTML = "";
+    var items = (p.d && p.d[String(day)]) || [];
+    if (items.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "empty-day";
+      empty.textContent = s.noEvents;
+      body.appendChild(empty);
+      return;
+    }
+
+    var list = document.createElement("div");
+    list.className = "event-list";
+    items.forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "event-row";
+
+      var dot = document.createElement("div");
+      dot.className = "event-dot";
+      dot.style.backgroundColor = sanitizeHex(item.c);
+
+      var info = document.createElement("div");
+      info.className = "event-info";
+
+      var name = document.createElement("div");
+      name.className = "event-name";
+      name.textContent = item.n || "";
+
+      var time = document.createElement("div");
+      time.className = "event-time";
+      if (item.s && item.e) {
+        var sp = item.s.split(":").map(Number);
+        var ep = item.e.split(":").map(Number);
+        var isOvernight = sp.length === 2 && ep.length === 2 && (ep[0] * 60 + ep[1]) <= (sp[0] * 60 + sp[1]);
+        if (isOvernight) {
+          if (lang === "ko") time.textContent = item.s + " – 익일 " + item.e;
+          else if (lang === "ja") time.textContent = item.s + " – 翌" + item.e;
+          else time.textContent = item.s + " – " + item.e + " (+1)";
+        } else {
+          time.textContent = item.s + " – " + item.e;
+        }
+      } else {
+        time.textContent = s.allDay;
+      }
+
+      info.appendChild(name);
+      info.appendChild(time);
+      row.appendChild(dot);
+      row.appendChild(info);
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+  }
+
+  function formatCompactTime(raw) {
+    if (typeof raw !== "string") return null;
+    if (raw.indexOf(":") !== -1) return raw;
+    if (/^\d{4}$/.test(raw)) return raw.slice(0, 2) + ":" + raw.slice(2, 4);
+    return null;
+  }
+
+  function normalizePayload(raw) {
+    if (!raw || !Number.isInteger(raw.y) || !Number.isInteger(raw.m) || raw.m < 1 || raw.m > 12) {
+      return null;
+    }
+    if (raw.v === 1 && raw.d && typeof raw.d === "object") {
+      return raw;
+    }
+    if (raw.v === 2 && Array.isArray(raw.p)) {
+      var legend = raw.p.map(function (entry) {
+        if (!Array.isArray(entry) || entry.length < 2) return null;
+        var hex = String(entry[1] || "");
+        if (hex && hex.charAt(0) !== "#") hex = "#" + hex;
+        return {
+          n: String(entry[0] || ""),
+          c: sanitizeHex(hex),
+          s: entry.length >= 4 ? formatCompactTime(entry[2]) : null,
+          e: entry.length >= 4 ? formatCompactTime(entry[3]) : null
+        };
+      });
+      var daysMap = {};
+      if (typeof raw.d === "string" && raw.d.length > 0) {
+        var slots = raw.d.split(",");
+        for (var i = 0; i < slots.length; i++) {
+          if (!slots[i]) continue;
+          var parts = slots[i].split("+");
+          var list = [];
+          for (var j = 0; j < parts.length; j++) {
+            var idx = parseInt(parts[j], 10);
+            if (!isNaN(idx) && idx >= 0 && idx < legend.length && legend[idx]) {
+              list.push(legend[idx]);
+            }
+          }
+          if (list.length > 0) {
+            daysMap[String(i + 1)] = list;
+          }
+        }
+      }
+      return { v: 2, y: raw.y, m: raw.m, l: raw.l, w: raw.w, d: daysMap };
+    }
+    return null;
+  }
+
+  async function init() {
+    var hash = (window.location.hash || "").replace(/^#/, "").trim();
+    var fallbackLang = detectDefaultLang();
+    if (!hash) {
+      showFallback("NO_HASH", fallbackLang);
+      return;
+    }
+
+    try {
+      var bytes = base64UrlToBytes(hash);
+      var jsonStr = await decompressRawDeflate(bytes);
+      var payload = normalizePayload(JSON.parse(jsonStr));
+
+      if (!payload) {
+        showFallback("CORRUPT", fallbackLang);
+        return;
+      }
+
+      state.payload = payload;
+      var explicitQueryLang = getQueryLang();
+      state.lang = explicitQueryLang || (STRINGS[payload.l] ? payload.l : fallbackLang);
+
+      var days = Object.keys(payload.d || {}).map(Number).filter(function (n) {
+        return Number.isInteger(n) && n >= 1 && n <= 31;
+      }).sort(function (a, b) { return a - b; });
+      state.selectedDay = days.length > 0 ? days[0] : 1;
+
+      document.getElementById("fallback-view").classList.add("hidden");
+      document.getElementById("app-view").classList.remove("hidden");
+      render();
+    } catch (e) {
+      if (e && e.code === "UNSUPPORTED_BROWSER") {
+        showFallback("UNSUPPORTED_BROWSER", fallbackLang);
+      } else {
+        showFallback("CORRUPT", fallbackLang);
+      }
+    }
+  }
+
+  document.querySelectorAll(".lang-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var next = btn.getAttribute("data-lang");
+      if (STRINGS[next]) {
+        try { window.localStorage.setItem(LANG_STORAGE_KEY, next); } catch (e) {}
+        state.lang = next;
+        render();
+      }
+    });
+  });
+
+  document.getElementById("ics-btn").addEventListener("click", function () {
+    if (state.payload) downloadICS(state.payload, state.lang);
+  });
+
+  window.addEventListener("hashchange", init);
+  init();
+})();
+</script>
+</body>
+</html>
